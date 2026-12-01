@@ -23,11 +23,15 @@ const navigation = [
       { label: "Fournisseurs", href: "/fournisseurs", icon: "♙" },
     ],
   },
+  {
+    section: "GESTION FINANCIÈRE",
+    items: [
+      { label: "Finances et trésorerie", href: "/finances", icon: "▤" },
+    ],
+  },
 ];
 
 const upcomingModules = [
-  "Dépenses et recettes",
-  "Paiements et dettes",
   "Rapports et statistiques",
   "Paramètres",
 ];
