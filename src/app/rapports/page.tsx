@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { exportReportExcel, exportReportPdf } from "@/lib/reportExports";
 
 type Row = Record<string, any>;
 type Currency = "CDF" | "USD";
@@ -46,6 +47,8 @@ export default function ReportsPage() {
   const [period, setPeriod] = useState<Period>("30");
   const [currency, setCurrency] = useState<Currency>("CDF");
   const [tab, setTab] = useState("overview");
+  const [exporting, setExporting] = useState<"pdf" | "excel" | null>(null);
+  const [exportError, setExportError] = useState("");
 
   const [products, setProducts] = useState<Row[]>([]);
   const [sales, setSales] = useState<Row[]>([]);
@@ -402,6 +405,100 @@ export default function ReportsPage() {
     currency,
   ]);
 
+  const periodLabel =
+    period === "all" ? "Depuis le début" :
+    period === "365" ? "12 derniers mois" :
+    `${period} derniers jours`;
+
+  const exportData = () => {
+    const validSales = sales.filter(
+      (item) =>
+        item.status !== "cancelled" &&
+        inPeriod(item.created_at, period) &&
+        item.currency === currency
+    );
+
+    const saleIds = new Set(validSales.map((item) => item.id));
+
+    const validPurchases = purchases.filter(
+      (item) =>
+        inPeriod(item.purchase_date, period) &&
+        item.currency === currency
+    );
+
+    const purchaseIds = new Set(validPurchases.map((item) => item.id));
+
+    const selectedProducts = products.filter(
+      (item) => item.currency === currency
+    );
+
+    const productIds = new Set(selectedProducts.map((item) => item.id));
+
+    return {
+      companyName,
+      periodLabel,
+      currency,
+      role,
+      generatedAt: new Date().toLocaleString("fr-FR"),
+      report,
+      sales: canReadSales ? validSales : [],
+      saleItems: canReadSales
+        ? saleItems.filter((item) => saleIds.has(item.sale_id))
+        : [],
+      products: selectedProducts,
+      movements: movements.filter(
+        (item) =>
+          productIds.has(item.product_id) &&
+          inPeriod(item.created_at, period)
+      ),
+      payments: canReadSales
+        ? payments.filter(
+            (item) =>
+              item.currency === currency &&
+              inPeriod(item.created_at, period)
+          )
+        : [],
+      expenses: canReadExpenses
+        ? expenses.filter(
+            (item) =>
+              item.currency === currency &&
+              inPeriod(item.expense_date, period)
+          )
+        : [],
+      purchases: validPurchases,
+      purchaseItems: purchaseItems.filter(
+        (item) => purchaseIds.has(item.purchase_id)
+      ),
+      supplierPayments: supplierPayments.filter(
+        (item) =>
+          item.currency === currency &&
+          inPeriod(item.paid_at, period)
+      ),
+    };
+  };
+
+  const handleExport = async (format: "pdf" | "excel") => {
+    setExporting(format);
+    setExportError("");
+
+    try {
+      const data = exportData();
+
+      if (format === "pdf") {
+        await exportReportPdf(data);
+      } else {
+        await exportReportExcel(data);
+      }
+    } catch (err: any) {
+      console.error("Erreur export rapport :", err);
+      setExportError(
+        err?.message || "Impossible de générer le fichier."
+      );
+    } finally {
+      setExporting(null);
+    }
+  };
+
   const maxChart = Math.max(
     ...report.chart.map((item) => item.value),
     1
@@ -447,10 +544,34 @@ export default function ReportsPage() {
           <p>{companyName} · Analyse de vos performances</p>
         </div>
 
-        <button className="refresh-button" onClick={loadData}>
-          ↻ Actualiser
-        </button>
+        <div className="header-actions">
+          <button
+            className="export-button pdf-button"
+            onClick={() => handleExport("pdf")}
+            disabled={exporting !== null}
+          >
+            {exporting === "pdf" ? "Génération..." : "Exporter PDF"}
+          </button>
+
+          <button
+            className="export-button excel-button"
+            onClick={() => handleExport("excel")}
+            disabled={exporting !== null}
+          >
+            {exporting === "excel" ? "Génération..." : "Exporter Excel"}
+          </button>
+
+          <button className="refresh-button" onClick={loadData}>
+            ↻ Actualiser
+          </button>
+        </div>
       </header>
+
+      {exportError && (
+        <div className="export-error" role="alert">
+          {exportError}
+        </div>
+      )}
 
       <section className="filters">
         <div>
@@ -944,6 +1065,46 @@ h1 {
   margin: 8px 0 0;
   font-size: 14px;
 }
+.header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.export-button {
+  border: 0;
+  border-radius: 10px;
+  padding: 12px 15px;
+  color: #fff;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.export-button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.pdf-button {
+  background: #101b3f;
+}
+
+.excel-button {
+  background: #16834a;
+}
+
+.export-error {
+  margin-bottom: 16px;
+  padding: 12px 15px;
+  color: #a11b1b;
+  background: #fff0f0;
+  border: 1px solid #ffd4d4;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
 .refresh-button, button {
   cursor: pointer;
 }
@@ -1227,6 +1388,13 @@ th {
   .page-header {
     align-items: flex-start;
     flex-direction: column;
+  }
+  .header-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .header-actions button {
+    flex: 1 1 auto;
   }
   h1 {
     font-size: 23px;
