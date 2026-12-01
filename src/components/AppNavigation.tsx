@@ -20,12 +20,12 @@ const navigation = [
       { label: "Gestion du stock", href: "/stock", icon: "◇" },
       { label: "Ventes", href: "/ventes", icon: "↗" },
       { label: "Clients", href: "/clients", icon: "♧" },
+      { label: "Fournisseurs", href: "/fournisseurs", icon: "♙" },
     ],
   },
 ];
 
 const upcomingModules = [
-  "Fournisseurs",
   "Dépenses et recettes",
   "Paiements et dettes",
   "Rapports et statistiques",
