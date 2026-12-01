@@ -17,6 +17,7 @@ const navigation = [
     section: "GESTION COMMERCIALE",
     items: [
       { label: "Produits", href: "/produits", icon: "□" },
+      { label: "Gestion du stock", href: "/stock", icon: "◇" },
       { label: "Ventes", href: "/ventes", icon: "↗" },
       { label: "Clients", href: "/clients", icon: "♧" },
     ],
@@ -24,7 +25,6 @@ const navigation = [
 ];
 
 const upcomingModules = [
-  "Gestion du stock",
   "Fournisseurs",
   "Dépenses et recettes",
   "Paiements et dettes",
