@@ -29,10 +29,15 @@ const navigation = [
       { label: "Finances et trésorerie", href: "/finances", icon: "▤" },
     ],
   },
+  {
+    section: "PILOTAGE",
+    items: [
+      { label: "Rapports et statistiques", href: "/rapports", icon: "▥" },
+    ],
+  },
 ];
 
 const upcomingModules = [
-  "Rapports et statistiques",
   "Paramètres",
 ];
 
