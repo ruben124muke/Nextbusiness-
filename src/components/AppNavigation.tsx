@@ -11,6 +11,7 @@ const navigation = [
     items: [
       { label: "Tableau de bord", href: "/dashboard", icon: "▦" },
       { label: "Mon entreprise", href: "/entreprise", icon: "▣" },
+      { label: "Personnel", href: "/personnel", icon: "♙" },
     ],
   },
   {
@@ -51,7 +52,7 @@ export default function AppNavigation({
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  const publicPages = ["/", "/connexion", "/inscription"];
+  const publicPages = ["/", "/connexion", "/inscription", "/accepter-invitation"];
   const isPublicPage = publicPages.includes(pathname);
 
   async function logout() {
