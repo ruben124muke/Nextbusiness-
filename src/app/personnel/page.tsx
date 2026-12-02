@@ -300,7 +300,11 @@ export default function PersonnelPage() {
           Consultez les membres et gérez leurs autorisations.
         </p>
 
-        <div style={{ overflowX: "auto" }}>
+        <div style={{
+          overflowX: "auto",
+          WebkitOverflowScrolling: "touch",
+          overscrollBehaviorX: "contain",
+        }}>
           <table style={styles.table}>
             <thead>
               <tr>
@@ -380,8 +384,9 @@ export default function PersonnelPage() {
 
 const styles: Record<string, CSSProperties> = {
   container: {
-    padding: "30px",
+    padding: "clamp(14px, 3vw, 30px)",
     maxWidth: "1250px",
+    minWidth: 0,
     margin: "0 auto",
     color: "#17233f",
   },
@@ -400,7 +405,7 @@ const styles: Record<string, CSSProperties> = {
     letterSpacing: "1px",
   },
   title: {
-    fontSize: "30px",
+    fontSize: "clamp(24px, 4vw, 30px)",
     margin: "8px 0",
     fontWeight: 800,
   },
@@ -422,8 +427,9 @@ const styles: Record<string, CSSProperties> = {
     background: "white",
     border: "1px solid #e5eaf2",
     borderRadius: "14px",
-    padding: "24px",
-    marginBottom: "22px",
+    padding: "clamp(14px, 2.5vw, 24px)",
+    marginBottom: "18px",
+    minWidth: 0,
     boxShadow: "0 3px 12px rgba(16,27,63,0.03)",
   },
   heading: {
@@ -438,7 +444,7 @@ const styles: Record<string, CSSProperties> = {
   },
   form: {
     display: "grid",
-    gridTemplateColumns: "minmax(180px,1fr) minmax(180px,1fr) auto",
+    gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))",
     gap: "14px",
     alignItems: "end",
   },
@@ -458,7 +464,8 @@ const styles: Record<string, CSSProperties> = {
     borderRadius: "8px",
     background: "white",
     fontSize: "13px",
-    minHeight: "43px",
+    minHeight: "46px",
+    boxSizing: "border-box",
   },
   button: {
     border: 0,
@@ -468,7 +475,8 @@ const styles: Record<string, CSSProperties> = {
     color: "white",
     fontWeight: 700,
     cursor: "pointer",
-    minHeight: "43px",
+    minHeight: "46px",
+    touchAction: "manipulation",
   },
   table: {
     width: "100%",
@@ -500,6 +508,7 @@ const styles: Record<string, CSSProperties> = {
     borderRadius: "6px",
     background: "white",
     maxWidth: "160px",
+    minHeight: "42px",
   },
   deleteButton: {
     padding: "7px 10px",
@@ -508,6 +517,8 @@ const styles: Record<string, CSSProperties> = {
     background: "#fff1f2",
     color: "#be123c",
     cursor: "pointer",
+    minHeight: "42px",
+    touchAction: "manipulation",
   },
   empty: {
     textAlign: "center",

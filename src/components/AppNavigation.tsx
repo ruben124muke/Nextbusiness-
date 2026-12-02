@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -52,6 +52,30 @@ export default function AppNavigation({
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+      }
+    }
+
+    window.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, [menuOpen]);
+
   const publicPages = ["/", "/connexion", "/inscription", "/accepter-invitation"];
   const isPublicPage = publicPages.includes(pathname);
 
@@ -78,7 +102,10 @@ export default function AppNavigation({
       <button
         className="mobile-menu-button"
         onClick={() => setMenuOpen(!menuOpen)}
-        aria-label="Ouvrir le menu"
+        aria-label={menuOpen ? "Fermer le menu" : "Ouvrir le menu"}
+        aria-expanded={menuOpen}
+        aria-controls="nextbusiness-sidebar"
+        type="button"
       >
         {menuOpen ? "✕" : "☰"}
       </button>
@@ -88,10 +115,11 @@ export default function AppNavigation({
           className="mobile-overlay"
           onClick={() => setMenuOpen(false)}
           aria-label="Fermer le menu"
+          type="button"
         />
       )}
 
-      <aside className={`sidebar ${menuOpen ? "sidebar-open" : ""}`}>
+      <aside id="nextbusiness-sidebar" className={`sidebar ${menuOpen ? "sidebar-open" : ""}`}>
         <div className="brand">
           <div className="brand-icon">N</div>
           <div>
@@ -174,6 +202,7 @@ export default function AppNavigation({
           bottom: 0;
           width: 255px;
           background: #101b3f;
+          overscroll-behavior: contain;
           color: white;
           display: flex;
           flex-direction: column;
@@ -232,8 +261,9 @@ export default function AppNavigation({
         }
 
         .nav-link {
-          min-height: 43px;
-          padding: 10px 11px;
+          min-height: 46px;
+          padding: 12px 11px;
+          touch-action: manipulation;
           display: flex;
           align-items: center;
           gap: 12px;
@@ -309,6 +339,8 @@ export default function AppNavigation({
           align-items: center;
           cursor: pointer;
           font-size: 13px;
+          min-height: 46px;
+          touch-action: manipulation;
         }
 
         .logout-button:hover {
@@ -335,7 +367,8 @@ export default function AppNavigation({
           .sidebar {
             transform: translateX(-100%);
             transition: transform 0.25s ease;
-            width: 270px;
+            width: min(290px, 86vw);
+            padding-bottom: env(safe-area-inset-bottom);
           }
 
           .sidebar.sidebar-open {
@@ -355,8 +388,10 @@ export default function AppNavigation({
             left: 12px;
             z-index: 120;
             width: 40px;
-            height: 40px;
+            height: 44px;
+            min-height: 44px;
             border: none;
+            touch-action: manipulation;
             border-radius: 8px;
             background: #101b3f;
             color: white;
@@ -371,6 +406,17 @@ export default function AppNavigation({
             background: rgba(0,0,0,0.45);
             border: none;
             z-index: 90;
+            touch-action: manipulation;
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .sidebar {
+            transition: none;
+          }
+
+          .nav-link {
+            transition: none;
           }
         }
       `}</style>

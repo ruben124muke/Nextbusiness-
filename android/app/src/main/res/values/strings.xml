@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">NextBusiness</string>
+    <string name="title_activity_main">NextBusiness</string>
+    <string name="package_name">com.nextbusiness.app</string>
+    <string name="custom_url_scheme">com.nextbusiness.app</string>
+</resources>
