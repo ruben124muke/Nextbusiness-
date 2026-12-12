@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { useBusiness } from "@/contexts/BusinessContext";
 
 type Stats = {
   products: number;
@@ -13,6 +14,7 @@ type Stats = {
 };
 
 export default function DashboardPage() {
+  const { activeCompany, loading: businessLoading } = useBusiness();
   const router = useRouter();
 
   const [company, setCompany] = useState("Chargement...");
@@ -26,51 +28,17 @@ export default function DashboardPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    loadDashboard();
-  }, []);
+    if (!businessLoading) void loadDashboard();
+  }, [activeCompany?.id, businessLoading]);
 
   async function loadDashboard() {
     setLoading(true);
     setError("");
 
-    const { data: auth, error: authError } =
-      await supabase.auth.getUser();
+    if (!activeCompany) { setCompany("Aucune entreprise sélectionnée"); setStats({ products: 0, sales: 0, customers: 0, lowStock: 0 }); setLoading(false); return; }
+    const companyId = activeCompany.id;
 
-    if (authError || !auth.user) {
-      router.push("/connexion");
-      return;
-    }
-
-    const { data: membership, error: memberError } =
-      await supabase
-        .from("company_members")
-        .select("company_id")
-        .eq("user_id", auth.user.id)
-        .limit(1)
-        .single();
-
-    if (memberError || !membership) {
-      setError("Aucune entreprise associée à ce compte.");
-      setLoading(false);
-      return;
-    }
-
-    const companyId = membership.company_id;
-
-    const { data: companyData, error: companyError } =
-      await supabase
-        .from("companies")
-        .select("name")
-        .eq("id", companyId)
-        .single();
-
-    if (companyError) {
-      setError(companyError.message);
-      setLoading(false);
-      return;
-    }
-
-    setCompany(companyData.name);
+    setCompany(activeCompany.name);
 
     const [
       productsResult,
@@ -99,6 +67,7 @@ export default function DashboardPage() {
         .eq("company_id", companyId),
     ]);
 
+    if (companyId !== activeCompany?.id) return;
     const stockProducts = stockResult.data || [];
 
     const lowStock = stockProducts.filter(

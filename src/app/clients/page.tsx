@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { useBusiness } from "@/contexts/BusinessContext";
 
 type Customer = {
   id: string;
@@ -32,6 +33,7 @@ type PaymentForm = {
 };
 
 export default function ClientsPage() {
+  const { activeCompany, loading: businessLoading } = useBusiness();
   const router = useRouter();
 
   const [companyId, setCompanyId] = useState("");
@@ -65,44 +67,6 @@ export default function ClientsPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  async function initialize() {
-    setLoading(true);
-    setError("");
-
-    try {
-      const { data: authData, error: authError } =
-        await supabase.auth.getUser();
-
-      if (authError || !authData.user) {
-        router.push("/connexion");
-        return;
-      }
-
-      const { data: membership, error: membershipError } =
-        await supabase
-          .from("company_members")
-          .select("company_id")
-          .eq("user_id", authData.user.id)
-          .limit(1)
-          .single();
-
-      if (membershipError || !membership) {
-        throw new Error("Aucune entreprise associée à ce compte.");
-      }
-
-      setCompanyId(membership.company_id);
-
-      await loadCustomers(membership.company_id);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Impossible de charger les clients."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }
 
   async function loadCustomers(id = companyId) {
     if (!id) return;
@@ -115,6 +79,7 @@ export default function ClientsPage() {
 
     if (error) throw error;
 
+    if (id !== activeCompany?.id) return;
     setCustomers((data || []) as Customer[]);
   }
 
@@ -138,12 +103,19 @@ export default function ClientsPage() {
       return;
     }
 
+    if (!companyId || companyId !== activeCompany?.id) return;
     setSales((data || []) as Sale[]);
   }
 
   useEffect(() => {
-    initialize();
-  }, []);
+    if (businessLoading) return;
+    const id = activeCompany?.id || "";
+    setCompanyId(id); setCustomers([]); setSales([]); setSelectedCustomer(null);
+    setAllDebts({ CDF: 0, USD: 0 }); setShowForm(false); setShowPayment(false);
+    setEditingId(null); setLoading(Boolean(id)); setError(""); setSuccess("");
+    if (id) { void loadCustomers(id).finally(() => setLoading(false)); void loadDebts(id); }
+    else setLoading(false);
+  }, [activeCompany?.id, businessLoading]);
 
   const filteredCustomers = useMemo(() => {
     const value = search.toLowerCase().trim();
@@ -194,12 +166,11 @@ export default function ClientsPage() {
       if (sale.currency === "USD") debts.USD += amount;
     });
 
+    if (id !== activeCompany?.id) return;
     setAllDebts(debts);
   }
 
-  useEffect(() => {
-    if (companyId) loadDebts(companyId);
-  }, [companyId]);
+
 
   function openNewCustomer() {
     setEditingId(null);

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import WorkspaceSwitcher from "@/components/WorkspaceSwitcher";
 
 const navigation = [
   {
@@ -127,6 +128,8 @@ export default function AppNavigation({
             <div className="brand-caption">Gestion intelligente</div>
           </div>
         </div>
+
+        <WorkspaceSwitcher />
 
         <div className="sidebar-content">
           {navigation.map((group) => (

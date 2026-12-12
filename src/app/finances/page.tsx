@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { useBusiness } from "@/contexts/BusinessContext";
 
 type Currency = "CDF" | "USD";
 type Period = "all" | "month" | "30days";
@@ -83,6 +84,7 @@ const emptyForm = {
 };
 
 export default function FinancesPage() {
+  const { activeCompany, loading: businessLoading } = useBusiness();
   const [companyId, setCompanyId] = useState("");
   const [userId, setUserId] = useState("");
   const [role, setRole] = useState("");
@@ -106,60 +108,45 @@ export default function FinancesPage() {
   const canReadSales = ["owner", "admin", "cashier"].includes(role);
 
   const loadData = useCallback(async () => {
+    if (!activeCompany) { setExpenses([]); setPayments([]); setSales([]); setPurchases([]); setSupplierPayments([]); setCompanyId(""); setLoading(false); return; }
+    const company = activeCompany;
+    setTab("overview"); setEditingId(""); setForm(emptyForm); setSuccess("");
     setLoading(true);
     setError("");
 
     try {
       const { data: auth, error: authError } = await supabase.auth.getUser();
-
-      if (authError || !auth.user) {
-        throw new Error("Vous devez être connecté.");
-      }
-
+      if (authError || !auth.user) throw new Error("Vous devez être connecté.");
       setUserId(auth.user.id);
-
-      const { data: membership, error: membershipError } = await supabase
-        .from("company_members")
-        .select("company_id, role")
-        .eq("user_id", auth.user.id)
-        .limit(1)
-        .maybeSingle();
-
-      if (membershipError) throw membershipError;
-
-      if (!membership) {
-        throw new Error("Aucune entreprise associée à ce compte.");
-      }
-
-      setCompanyId(membership.company_id);
-      setRole(membership.role);
-
-      const company = membership.company_id;
+      setCompanyId(company.id);
+      setRole(company.role);
+      const companyId = company.id;
+      const role = company.role;
 
       const requests = await Promise.all([
-        canReadSales || ["owner", "admin"].includes(membership.role)
+        ["owner", "admin", "cashier"].includes(role)
           ? supabase
               .from("payments")
               .select("id,amount,currency,payment_method,reference,created_at,sale_id")
-              .eq("company_id", company)
+              .eq("company_id", companyId)
               .order("created_at", { ascending: false })
               .limit(500)
           : Promise.resolve({ data: [], error: null }),
 
-        canReadSales || ["owner", "admin"].includes(membership.role)
+        ["owner", "admin", "cashier"].includes(role)
           ? supabase
               .from("sales")
               .select("id,invoice_number,total_amount,amount_paid,amount_due,currency,status,created_at")
-              .eq("company_id", company)
+              .eq("company_id", companyId)
               .order("created_at", { ascending: false })
               .limit(500)
           : Promise.resolve({ data: [], error: null }),
 
-        ["owner", "admin"].includes(membership.role)
+        ["owner", "admin"].includes(role)
           ? supabase
               .from("expenses")
               .select("*")
-              .eq("company_id", company)
+              .eq("company_id", companyId)
               .order("expense_date", { ascending: false })
               .limit(500)
           : Promise.resolve({ data: [], error: null }),
@@ -167,17 +154,19 @@ export default function FinancesPage() {
         supabase
           .from("purchases")
           .select("id,total_amount,amount_paid,amount_due,currency,status,purchase_date")
-          .eq("company_id", company)
+          .eq("company_id", companyId)
           .order("purchase_date", { ascending: false })
           .limit(500),
 
         supabase
           .from("supplier_payments")
           .select("id,amount,currency,payment_method,paid_at")
-          .eq("company_id", company)
+          .eq("company_id", companyId)
           .order("paid_at", { ascending: false })
           .limit(500),
       ]);
+
+      if (company.id !== activeCompany?.id) return;
 
       for (const request of requests) {
         if (request.error) throw request.error;
@@ -197,11 +186,11 @@ export default function FinancesPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [activeCompany?.id, activeCompany?.role]);
 
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    if (!businessLoading) void loadData();
+  }, [loadData, businessLoading]);
 
   const inPeriod = (date: string) => {
     if (period === "all") return true;

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { exportReportExcel, exportReportPdf } from "@/lib/reportExports";
+import { useBusiness } from "@/contexts/BusinessContext";
 
 type Row = Record<string, any>;
 type Currency = "CDF" | "USD";
@@ -40,6 +41,7 @@ function sum(rows: Row[], field: string) {
 }
 
 export default function ReportsPage() {
+  const { activeCompany, loading: businessLoading } = useBusiness();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [companyName, setCompanyName] = useState("");
@@ -64,32 +66,17 @@ export default function ReportsPage() {
   const canReadExpenses = ["owner", "admin"].includes(role);
 
   const loadData = useCallback(async () => {
-    setLoading(true);
+    if (!activeCompany) { setCompanyName(""); setProducts([]); setSales([]); setSaleItems([]); setPayments([]); setExpenses([]); setPurchases([]); setPurchaseItems([]); setSupplierPayments([]); setMovements([]); setLoading(false); return; }
+    const company = activeCompany;
+    setTab("overview"); setExportError(""); setLoading(true);
     setError("");
 
     try {
-      const { data: auth } = await supabase.auth.getUser();
-
-      if (!auth.user) {
-        throw new Error("Veuillez vous connecter pour consulter les rapports.");
-      }
-
-      const { data: membership, error: memberError } = await supabase
-        .from("company_members")
-        .select("company_id, role")
-        .eq("user_id", auth.user.id)
-        .limit(1)
-        .maybeSingle();
-
-      if (memberError) throw memberError;
-
-      if (!membership) {
-        throw new Error("Aucune entreprise associée à ce compte.");
-      }
-
-      setRole(membership.role);
-
-      const companyId = membership.company_id;
+      const { data: auth, error: authError } = await supabase.auth.getUser();
+      if (authError || !auth.user) throw new Error("Veuillez vous connecter pour consulter les rapports.");
+      setRole(company.role);
+      const companyId = company.id;
+      const role = company.role;
 
       const companyQuery = supabase
         .from("companies")
@@ -130,7 +117,7 @@ export default function ReportsPage() {
         .order("paid_at", { ascending: false })
         .limit(1000);
 
-      const salesQuery = canReadSales
+      const salesQuery = ["owner", "admin", "cashier"].includes(role)
         ? supabase
             .from("sales")
             .select("*")
@@ -139,7 +126,7 @@ export default function ReportsPage() {
             .limit(1000)
         : Promise.resolve({ data: [], error: null } as any);
 
-      const saleItemsQuery = canReadSales
+      const saleItemsQuery = ["owner", "admin", "cashier"].includes(role)
         ? supabase
             .from("sale_items")
             .select("*")
@@ -147,7 +134,7 @@ export default function ReportsPage() {
             .limit(2000)
         : Promise.resolve({ data: [], error: null } as any);
 
-      const paymentsQuery = canReadSales
+      const paymentsQuery = ["owner", "admin", "cashier"].includes(role)
         ? supabase
             .from("payments")
             .select("*")
@@ -156,7 +143,7 @@ export default function ReportsPage() {
             .limit(1000)
         : Promise.resolve({ data: [], error: null } as any);
 
-      const expensesQuery = canReadExpenses
+      const expensesQuery = ["owner", "admin"].includes(role)
         ? supabase
             .from("expenses")
             .select("*")
@@ -178,6 +165,8 @@ export default function ReportsPage() {
         expensesQuery,
       ]);
 
+      if (company.id !== activeCompany?.id) return;
+
       for (const result of results) {
         if (result.error) throw result.error;
       }
@@ -197,11 +186,11 @@ export default function ReportsPage() {
     } finally {
       setLoading(false);
     }
-  }, [canReadSales, canReadExpenses]);
+  }, [activeCompany?.id, activeCompany?.role]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (!businessLoading) void loadData();
+  }, [loadData, businessLoading]);
 
   const report = useMemo(() => {
     const validSales = sales.filter(

@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { useBusiness } from "@/contexts/BusinessContext";
 
 type Supplier = {
   id: string;
@@ -225,6 +226,7 @@ const styles: Record<string, React.CSSProperties> = {
 };
 
 export default function SuppliersPage() {
+  const { activeCompany, loading: businessLoading } = useBusiness();
   const router = useRouter();
 
   const [companyId, setCompanyId] = useState("");
@@ -264,46 +266,13 @@ export default function SuppliersPage() {
   const [detailPurchase, setDetailPurchase] = useState("");
 
   useEffect(() => {
-    initialize();
-  }, []);
-
-  async function initialize() {
-    setLoading(true);
-    setError("");
-
-    try {
-      const { data: auth, error: authError } =
-        await supabase.auth.getUser();
-
-      if (authError) throw authError;
-
-      if (!auth.user) {
-        router.replace("/connexion");
-        return;
-      }
-
-      const { data: membership, error: memberError } = await supabase
-        .from("company_members")
-        .select("company_id")
-        .eq("user_id", auth.user.id)
-        .limit(1)
-        .maybeSingle();
-
-      if (memberError) throw memberError;
-
-      if (!membership?.company_id) {
-        throw new Error("Aucune entreprise associée à votre compte.");
-      }
-
-      setCompanyId(membership.company_id);
-      await loadData(membership.company_id);
-    } catch (err: unknown) {
-      const e = err as { message?: string };
-      setError(e.message || "Impossible de charger le module.");
-    } finally {
-      setLoading(false);
-    }
-  }
+    if (businessLoading) return;
+    const id = activeCompany?.id || "";
+    setCompanyId(id); setSuppliers([]); setProducts([]); setPurchases([]); setItems([]); setPayments([]);
+    setCart([]); setSupplierId(""); setPaymentPurchaseId(""); setDetailPurchase("");
+    setEditingSupplier(""); setLoading(Boolean(id)); setError(""); setSuccess("");
+    if (id) void loadData(id).finally(() => setLoading(false)); else setLoading(false);
+  }, [activeCompany?.id, businessLoading]);
 
   async function loadData(id = companyId) {
     if (!id) return;
@@ -326,6 +295,7 @@ export default function SuppliersPage() {
 
     const firstError = results.find((r) => r.error)?.error;
     if (firstError) throw firstError;
+    if (id !== activeCompany?.id) return;
 
     setSuppliers((results[0].data || []) as Supplier[]);
     setProducts((results[1].data || []) as Product[]);

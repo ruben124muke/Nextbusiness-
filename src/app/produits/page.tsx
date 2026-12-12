@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { useRouter } from "next/navigation";
+import { useBusiness } from "@/contexts/BusinessContext";
 
 type Product = {
   id: string;
@@ -17,6 +18,7 @@ type Product = {
 };
 
 export default function ProductsPage() {
+  const { activeCompany, loading: businessLoading } = useBusiness();
   const router = useRouter();
 
   const [products, setProducts] = useState<Product[]>([]);
@@ -37,43 +39,21 @@ export default function ProductsPage() {
   });
 
   useEffect(() => {
-    loadProducts();
-  }, []);
-
-  async function getCompanyId() {
-    const { data: { user }, error: authError } =
-      await supabase.auth.getUser();
-
-    if (authError) throw authError;
-
-    if (!user) {
-      router.replace("/connexion");
-      return null;
+    if (businessLoading) return;
+    if (!activeCompany) {
+      setProducts([]);
+      setLoading(false);
+      return;
     }
+    void loadProducts(activeCompany.id);
+  }, [activeCompany?.id, businessLoading]);
 
-    const { data, error: memberError } = await supabase
-      .from("company_members")
-      .select("company_id")
-      .eq("user_id", user.id)
-      .limit(1)
-      .maybeSingle();
-
-    if (memberError) throw memberError;
-
-    if (!data?.company_id) {
-      throw new Error("Aucune entreprise associée à votre compte.");
-    }
-
-    return data.company_id;
-  }
-
-  async function loadProducts() {
+  async function loadProducts(companyId = activeCompany?.id) {
     setLoading(true);
     setError("");
 
     try {
-      const companyId = await getCompanyId();
-      if (!companyId) return;
+      if (!companyId || companyId !== activeCompany?.id) return;
 
       const { data, error: productsError } = await supabase
         .from("products")
@@ -127,8 +107,8 @@ export default function ProductsPage() {
     setSaving(true);
 
     try {
-      const companyId = await getCompanyId();
-      if (!companyId) return;
+      const companyId = activeCompany?.id;
+      if (!companyId) throw new Error("Aucune entreprise active.");
 
       const { error: insertError } = await supabase
         .from("products")
@@ -159,7 +139,7 @@ export default function ProductsPage() {
         unit: "pièce",
       });
 
-      await loadProducts();
+      await loadProducts(companyId);
     } catch (err: unknown) {
       const e = err as { message?: string };
       setError(e.message || "Impossible d'enregistrer le produit.");
@@ -173,7 +153,7 @@ export default function ProductsPage() {
       maximumFractionDigits: 2,
     }).format(Number(amount) || 0) + " " + currency;
 
-  if (loading) {
+  if (loading || businessLoading) {
     return <main style={styles.center}>Chargement des produits...</main>;
   }
 

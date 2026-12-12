@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import AppNavigation from "@/components/AppNavigation";
+import { BusinessProvider } from "@/contexts/BusinessContext";
 
 export const metadata: Metadata = {
   title: "NextBusiness",
@@ -15,9 +16,11 @@ export default function RootLayout({
   return (
     <html lang="fr">
       <body>
-        <AppNavigation>
-          {children}
-        </AppNavigation>
+        <BusinessProvider>
+          <AppNavigation>
+            {children}
+          </AppNavigation>
+        </BusinessProvider>
       </body>
     </html>
   );

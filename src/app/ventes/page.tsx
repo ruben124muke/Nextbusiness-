@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { useBusiness } from "@/contexts/BusinessContext";
 
 type Product = {
   id: string;
@@ -65,6 +66,7 @@ const paymentMethods = [
 
 export default function SalesPage() {
   const router = useRouter();
+  const { activeCompany, loading: businessLoading } = useBusiness();
 
   const [companyId, setCompanyId] = useState("");
   const [companyName, setCompanyName] = useState("");
@@ -93,8 +95,14 @@ export default function SalesPage() {
   const [success, setSuccess] = useState("");
 
   useEffect(() => {
-    initialize();
-  }, []);
+    if (businessLoading) return;
+    if (!activeCompany) { setCompanyId(""); setCompanyName(""); setProducts([]); setCustomers([]); setSales([]); setCart([]); setSelectedSale(null); setSaleItems([]); setSalePayments([]); setLoading(false); return; }
+    const id = activeCompany.id;
+    setCompanyId(id); setCompanyName(activeCompany.name);
+    setCart([]); setCustomerId(""); setSearch(""); setSelectedSale(null); setSaleItems([]); setSalePayments([]); setActiveTab("caisse");
+    setLoading(true); setError("");
+    void Promise.all([loadProducts(id), loadCustomers(id), loadSales(id)]).finally(() => setLoading(false));
+  }, [activeCompany?.id, businessLoading]);
 
   const total = useMemo(
     () =>
@@ -120,50 +128,6 @@ export default function SalesPage() {
     return matchesCurrency && matchesSearch;
   });
 
-  async function initialize() {
-    setLoading(true);
-    setError("");
-
-    const { data: authData, error: authError } =
-      await supabase.auth.getUser();
-
-    if (authError || !authData.user) {
-      router.push("/connexion");
-      return;
-    }
-
-    const { data: membership, error: memberError } =
-      await supabase
-        .from("company_members")
-        .select("company_id")
-        .eq("user_id", authData.user.id)
-        .limit(1)
-        .single();
-
-    if (memberError || !membership) {
-      setError("Entreprise introuvable.");
-      setLoading(false);
-      return;
-    }
-
-    setCompanyId(membership.company_id);
-
-    const { data: company } = await supabase
-      .from("companies")
-      .select("name")
-      .eq("id", membership.company_id)
-      .single();
-
-    setCompanyName(company?.name || "Mon entreprise");
-
-    await Promise.all([
-      loadProducts(membership.company_id),
-      loadCustomers(membership.company_id),
-      loadSales(membership.company_id),
-    ]);
-
-    setLoading(false);
-  }
 
   async function loadProducts(id: string) {
     const { data, error } = await supabase
@@ -179,6 +143,7 @@ export default function SalesPage() {
       return;
     }
 
+    if (id !== activeCompany?.id) return;
     setProducts(data || []);
   }
 
@@ -189,6 +154,7 @@ export default function SalesPage() {
       .eq("company_id", id)
       .order("full_name");
 
+    if (id !== activeCompany?.id) return;
     setCustomers(data || []);
   }
 
@@ -207,6 +173,7 @@ export default function SalesPage() {
       return;
     }
 
+    if (id !== activeCompany?.id) return;
     setSales(data || []);
   }
 

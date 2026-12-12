@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { useBusiness } from "@/contexts/BusinessContext";
 
 type Product = {
   id: string;
@@ -27,6 +28,7 @@ type Movement = {
 type Operation = "IN" | "OUT" | "ADJUST";
 
 export default function StockPage() {
+  const { activeCompany, loading: businessLoading } = useBusiness();
   const [products, setProducts] = useState<Product[]>([]);
   const [movements, setMovements] = useState<Movement[]>([]);
   const [companyId, setCompanyId] = useState("");
@@ -43,38 +45,17 @@ export default function StockPage() {
   const [note, setNote] = useState("");
 
   const loadData = useCallback(async () => {
+    const company = activeCompany;
+    if (!company) { setProducts([]); setMovements([]); setCompanyId(""); setLoading(false); return; }
     setLoading(true);
     setError("");
 
     try {
-      const { data: authData, error: authError } =
-        await supabase.auth.getUser();
-
-      if (authError || !authData.user) {
-        throw new Error("Vous devez être connecté.");
-      }
-
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError || !authData.user) throw new Error("Vous devez être connecté.");
       setUserId(authData.user.id);
-
-      const { data: membership, error: membershipError } =
-        await supabase
-          .from("company_members")
-          .select("company_id, role")
-          .eq("user_id", authData.user.id)
-          .limit(1)
-          .maybeSingle();
-
-      if (membershipError) throw membershipError;
-
-      if (!membership) {
-        throw new Error("Aucune entreprise associée à ce compte.");
-      }
-
-      setCompanyId(membership.company_id);
-
-      setCanManage(
-        ["owner", "admin", "stock_manager"].includes(membership.role)
-      );
+      setCompanyId(company.id);
+      setCanManage(["owner", "admin", "stock_manager"].includes(company.role));
 
       const { data: productData, error: productError } =
         await supabase
@@ -82,7 +63,7 @@ export default function StockPage() {
           .select(
             "id,name,sku,purchase_price,selling_price,currency,stock_quantity,min_stock,unit"
           )
-          .eq("company_id", membership.company_id)
+          .eq("company_id", company.id)
           .order("name");
 
       if (productError) throw productError;
@@ -91,7 +72,7 @@ export default function StockPage() {
         await supabase
           .from("stock_movements")
           .select("id,product_id,movement_type,quantity,note,created_at")
-          .eq("company_id", membership.company_id)
+          .eq("company_id", company.id)
           .order("created_at", { ascending: false })
           .limit(100);
 
@@ -116,11 +97,14 @@ export default function StockPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [activeCompany?.id, activeCompany?.role]);
 
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    if (!businessLoading) {
+      setOperation("IN"); setQuantity(""); setNote(""); setProductId("");
+      void loadData();
+    }
+  }, [loadData, businessLoading]);
 
   const selectedProduct = products.find((p) => p.id === productId);
 
