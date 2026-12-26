@@ -66,7 +66,7 @@ const paymentMethods = [
 
 export default function SalesPage() {
   const router = useRouter();
-  const { activeCompany, loading: businessLoading } = useBusiness();
+  const { activeCompany, activeLocation, loading: businessLoading } = useBusiness();
 
   const [companyId, setCompanyId] = useState("");
   const [companyName, setCompanyName] = useState("");
@@ -279,6 +279,11 @@ export default function SalesPage() {
       return;
     }
 
+    if (!activeLocation || activeLocation.company_id !== companyId) {
+      setError("Sélectionnez un établissement valide avant d'enregistrer la vente.");
+      return;
+    }
+
     setSaving(true);
 
     const items = cart.map((item) => ({
@@ -292,6 +297,7 @@ export default function SalesPage() {
         p_customer_id: customerId || null,
         p_currency: currency,
         p_items: items,
+        p_location_id: activeLocation.id,
       });
 
     if (saleError || !saleId) {
